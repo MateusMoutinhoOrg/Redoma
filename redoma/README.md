@@ -1,6 +1,6 @@
 # Redoma manual
 
-The manual for the commands of [Redoma](https://github.com/MateusMoutinhoOrg/Redoma), the template this project is built with. This file belongs to the template: `npm run update` replaces it. `README.md` is yours, and the update never touches it.
+The manual for the commands of [Redoma](https://github.com/MateusMoutinhoOrg/Redoma), the template this project is built with. This `redoma/` folder belongs to the template: `npm run update` replaces it. The `README.md`, `AGENTS.md` and `CLAUDE.md` at the root of the project are yours, and the update never touches them.
 
 ## The four folders
 
@@ -8,6 +8,8 @@ The manual for the commands of [Redoma](https://github.com/MateusMoutinhoOrg/Red
 - `deps/` is the contract: type declarations with documentation and examples for everything the app can use. There is no `docs/` folder; these files are the docs.
 - `engine/` implements `deps/` and runs the app. You should never need to open it.
 - `scripts/` has one file per command below.
+
+The template also keeps its documentation out of your way: this manual in `redoma/`, and its rules for AI agents in `.agents/redoma.md`, with an identical copy in `.claude/rules/redoma.md` that Claude Code loads on its own. Your own instructions for agents go in the root `AGENTS.md`.
 
 ## Step by step
 
@@ -25,7 +27,7 @@ npm install
 npm run rename my-app
 ```
 
-`rename` puts your project's name everywhere it is needed. The first time, it also swaps the template's `README.md` for a short starting page for your project; that file is yours to rewrite. Use lowercase letters, digits and dashes. Do it now: renaming a published app later creates a new, empty one.
+`rename` puts your project's name everywhere it is needed. The first time, it also swaps the template's `README.md` for a short starting page for your project and puts the name in the title of `AGENTS.md`; both files are yours to rewrite. Use lowercase letters, digits and dashes. Do it now: renaming a published app later creates a new, empty one.
 
 ### 3. Run it on your computer
 
@@ -110,9 +112,9 @@ npm run secret remove NAME
 npm run update
 ```
 
-It downloads the latest version of this template and replaces `engine/`, `deps/`, `scripts/` and the root files the template owns (`REDOMA.md`, `AGENTS.md`, `CLAUDE.md`, `tsconfig.json`, `.gitignore`; `package.json` is merged). It never touches `sandbox/` or your `README.md`. It refuses to run while those files have uncommitted changes, shows what will change, asks you to confirm, and then tells you whether your app still passes. Run it yourself; agents are told not to.
+It downloads the latest version of this template and replaces `engine/`, `deps/`, `scripts/` and the other files the template owns: this `redoma/` folder, the agent rules (`.agents/redoma.md` and `.claude/rules/redoma.md`), `tsconfig.json` and `.gitignore`; `package.json` is merged. It never touches `sandbox/`, or your `README.md`, `AGENTS.md` and `CLAUDE.md`. It refuses to run while those files have uncommitted changes, shows what will change, asks you to confirm, and then tells you whether your app still passes. Run it yourself; agents are told not to.
 
-A project created before the manual moved to `REDOMA.md` has the manual inside its `README.md`. The first update converts it once: the README keeps your title and what you wrote between the `redoma:project` markers, and the manual leaves for `REDOMA.md`.
+A project created before this layout is converted once, by its first update, which says what it did. The root `REDOMA.md` is removed, because the manual now lives here. `AGENTS.md`, which used to be the template's copy of the agent rules, becomes a short starting page that points to `.agents/redoma.md`. A link to `REDOMA.md` in your `README.md` is pointed here. An even older project, with the manual inside its `README.md`, keeps its title and what it wrote between the `redoma:project` markers.
 
 ### 8. Run it on your own Linux server
 
@@ -207,7 +209,7 @@ Be clear about what this is: **a strong guardrail, not a security boundary.** An
 | `npm run secret list` | Show secret names. Never values. |
 | `npm run secret remove NAME` | Delete a secret. |
 | `npm run restrict on` / `off` / `status` | Lock the app into `sandbox/`, unlock it, or inspect the lock. |
-| `npm run update` | Bring `engine/`, `deps/`, `scripts/` and the template's root files up to date. |
+| `npm run update` | Bring `engine/`, `deps/`, `scripts/` and the template's other files up to date. |
 | `npm run service:install [PORT or FROM:TO]` | Install the app as a systemd service (default port 3000). |
 | `npm run service:remove` | Remove the service. |
 | `npm run service:status` | Show whether it runs, its port and recent log lines. |

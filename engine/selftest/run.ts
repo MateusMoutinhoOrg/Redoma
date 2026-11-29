@@ -65,6 +65,9 @@ try {
   pkg.redoma.restrict = false;
   writeFileSync(join(project, "package.json"), `${JSON.stringify(pkg, null, 2)}\n`);
 
+  console.log("0. the template's own files");
+  expect(readFileSync(join(ROOT, ".agents/redoma.md"), "utf8") === readFileSync(join(ROOT, ".claude/rules/redoma.md"), "utf8"), "the two copies of the rules for agents are identical");
+
   console.log("1. every capability, through the test runner");
   const tests = command(["scripts/test.ts"]);
   expect(tests.code === 0 && /\d+ tests passed/.test(tests.output), "npm run test passes on the fixture app", tests.output);

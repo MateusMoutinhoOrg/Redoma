@@ -1,5 +1,5 @@
 // npm run update [ADDRESS]
-// Bring the template's machinery (engine/, deps/, scripts/ and its root files)
+// Bring the template's machinery (engine/, deps/, scripts/, redoma/ and its other files)
 // up to date with the upstream template. Never touches sandbox/. Refuses to
 // run over uncommitted changes, shows what will change, and asks first.
 // ADDRESS defaults to `redoma.template` in package.json.

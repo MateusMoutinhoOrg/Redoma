@@ -1,6 +1,6 @@
-// `npm run update`: replace the template's machinery (engine/, deps/, scripts/
-// and the root files the template owns) with the latest upstream version.
-// sandbox/ is never touched.
+// `npm run update`: replace the template's machinery (engine/, deps/, scripts/,
+// its manual in redoma/, its rules for agents and the root files it owns) with
+// the latest upstream version. sandbox/ is never touched.
 //
 // A repository created with "Use this template" shares no history with the
 // template, so there is nothing to merge: the template is cloned to a temporary
@@ -8,30 +8,44 @@
 // the code you have today, copies the folders. The second runs from the code
 // that was just copied in, so a new version decides how its own files land.
 //
-// README.md belongs to the project and is never replaced: the template keeps
-// its manual in REDOMA.md, which is. The one exception is a project from
-// before that split, whose README.md is still the manual: it is converted
-// once, keeping the title and what the project wrote in its own block.
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+// README.md, AGENTS.md and CLAUDE.md belong to the project and are never
+// replaced. The template keeps its manual in redoma/ and its rules for agents
+// in .agents/redoma.md, with the same text in .claude/rules/redoma.md, which
+// Claude Code loads on its own. The one exception is a project from before
+// that layout, where those root files were still the template's: it is
+// converted once (see `migrateLayout`).
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { ROOT, fail, ok, run, say } from "./cli.ts";
 import { type PackageJson, isRestricted, projectName, readPackage, writePackage } from "./project.ts";
-import { applyName, starterReadme } from "./rename.ts";
+import { applyName, starterAgents, starterReadme } from "./rename.ts";
 import { RECORD, writeAgentRules, writeRecord } from "./restrict.ts";
 
 const FOLDERS = ["engine", "deps", "scripts"];
-/** Root files replaced as they are. package.json is merged and wrangler.jsonc regenerated. README.md is the project's and is not here. */
-const ROOT_FILES = ["AGENTS.md", "CLAUDE.md", "REDOMA.md", "tsconfig.json", ".gitignore"];
-const WATCHED = [...FOLDERS, ...ROOT_FILES, "package.json", "package-lock.json", "wrangler.jsonc"];
+/** The template's manual. Replaced whole like FOLDERS, but not required of a template: older ones do not have it. */
+const DOCS_FOLDER = "redoma";
+/**
+ * Files replaced as they are. package.json is merged and wrangler.jsonc regenerated.
+ * The two rule files are copied one by one because .agents/ and .claude/ are the project's folders.
+ * README.md, AGENTS.md and CLAUDE.md are the project's and are not here.
+ */
+const TEMPLATE_FILES = [".agents/redoma.md", ".claude/rules/redoma.md", "tsconfig.json", ".gitignore"];
+const WATCHED = [...FOLDERS, DOCS_FOLDER, ...TEMPLATE_FILES, "package.json", "package-lock.json", "wrangler.jsonc"];
+/** The manual's place at the root, before it moved to redoma/. */
+const OLD_MANUAL = "REDOMA.md";
 
 /** Marks a README.md from before the manual moved to REDOMA.md. */
 const OLD_HEADER = "<!-- redoma:header -->";
 const PROJECT_START = "<!-- redoma:project -->";
 const PROJECT_END = "<!-- /redoma:project -->";
 
+/** Only what the update can have written, and only what git tracks: `git checkout` stops at a path it does not know. */
 export function undoHint(): string {
-  return `To undo the update: git checkout -- ${WATCHED.join(" ")} && git clean -fd ${FOLDERS.join(" ")}`;
+  const touched = [...WATCHED, OLD_MANUAL, "README.md", "AGENTS.md", "CLAUDE.md"];
+  const tracked = touched.filter((path) => run("git", ["ls-files", "--", path]).stdout.trim() !== "");
+  const added = [...FOLDERS, DOCS_FOLDER, ".agents/redoma.md", ".claude/rules/redoma.md"];
+  return `To undo the update: git checkout -- ${tracked.join(" ")} && git clean -fd ${added.join(" ")}`;
 }
 
 /** Files under the protected paths that git sees as modified or untracked. */
@@ -74,7 +88,7 @@ function listFiles(base: string, folder: string): Map<string, string> {
 /** What the update would change, as "M path" / "A path" / "D path" lines. */
 export function changes(template: string): string[] {
   const lines: string[] = [];
-  for (const folder of FOLDERS) {
+  for (const folder of [...FOLDERS, DOCS_FOLDER]) {
     const mine = listFiles(ROOT, folder);
     const theirs = listFiles(template, folder);
     for (const [path, content] of theirs) {
@@ -83,25 +97,20 @@ export function changes(template: string): string[] {
     }
     for (const path of mine.keys()) if (!theirs.has(path)) lines.push(`D ${path}`);
   }
-  for (const file of ROOT_FILES) {
+  for (const file of TEMPLATE_FILES) {
     const theirs = join(template, file);
     if (!existsSync(theirs)) continue;
     const mine = join(ROOT, file);
-    // AGENTS.md carries the project name here: ignore that difference by comparing after the first line.
     if (!existsSync(mine)) lines.push(`A ${file}`);
-    else if (body(readFileSync(mine, "utf8")) !== body(readFileSync(theirs, "utf8"))) lines.push(`M ${file}`);
+    else if (readFileSync(mine, "utf8") !== readFileSync(theirs, "utf8")) lines.push(`M ${file}`);
   }
+  if (existsSync(join(template, DOCS_FOLDER)) && !existsSync(join(ROOT, DOCS_FOLDER)) && existsSync(join(ROOT, OLD_MANUAL))) lines.push(`D ${OLD_MANUAL}`);
   if (JSON.stringify(mergePackage(readPackage(), readPackage(join(template, "package.json")))) !== JSON.stringify(readPackage())) lines.push("M package.json");
   return lines.sort((a, b) => a.slice(2).localeCompare(b.slice(2)));
 }
 
-/** A file's text without its name-carrying title, for comparing a project's copy with the template. */
-function body(text: string): string {
-  return text.startsWith("# ") ? text.slice(text.indexOf("\n")) : text;
-}
-
 /**
- * A README.md from before the manual moved to REDOMA.md, rewritten as the project's own:
+ * A README.md from when it was the template's manual, rewritten as the project's own:
  * its title, what the project wrote between the `redoma:project` markers, and a pointer
  * to the manual. Null when the file is already the project's.
  */
@@ -134,18 +143,50 @@ function mergePackage(mine: PackageJson, theirs: PackageJson): PackageJson {
   return merged;
 }
 
-/** Step two, run by the freshly copied code: root files, dependencies, name, lock, then the same checks as `npm run test`. */
+/**
+ * A project from before the template's documentation left the root: REDOMA.md was the manual and
+ * AGENTS.md the template's rules, replaced by every update. Done once, when redoma/ first arrives:
+ * the manual's old copy goes, AGENTS.md becomes the project's starting page, and the project's
+ * README.md follows the manual to its new address. Says what it did.
+ */
+function migrateLayout(name: string): void {
+  rmSync(join(ROOT, OLD_MANUAL), { force: true });
+  writeFileSync(join(ROOT, "AGENTS.md"), starterAgents(name));
+  const claude = join(ROOT, "CLAUDE.md");
+  if (!existsSync(claude)) writeFileSync(claude, "@AGENTS.md\n");
+  say("The template's documentation moved out of the root. The manual is now redoma/README.md (REDOMA.md was removed), and the rules for agents are in .agents/redoma.md and .claude/rules/redoma.md.");
+  say("AGENTS.md and CLAUDE.md are yours from now on, like README.md: no update will touch them again. AGENTS.md was the template's copy of the rules and is now a short starting page for your own instructions. (To see the old one: git diff AGENTS.md)");
+  const readme = join(ROOT, "README.md");
+  if (existsSync(readme)) {
+    const text = readFileSync(readme, "utf8");
+    const moved = text.replaceAll(`](${OLD_MANUAL})`, `](${DOCS_FOLDER}/README.md)`).replaceAll(`[${OLD_MANUAL}]`, `[${DOCS_FOLDER}/README.md]`);
+    if (moved !== text) {
+      writeFileSync(readme, moved);
+      say("README.md: the link to REDOMA.md now points to redoma/README.md. Nothing else in it changed.");
+    }
+  }
+}
+
+/** Step two, run by the freshly copied code: the template's files, dependencies, name, lock, then the same checks as `npm run test`. */
 export async function finishUpdate(template: string, changed: number): Promise<void> {
   const name = projectName();
   const restricted = isRestricted();
-  for (const file of ROOT_FILES) {
-    if (existsSync(join(template, file))) cpSync(join(template, file), join(ROOT, file));
+  for (const file of TEMPLATE_FILES) {
+    if (!existsSync(join(template, file))) continue;
+    mkdirSync(dirname(join(ROOT, file)), { recursive: true });
+    cpSync(join(template, file), join(ROOT, file));
   }
   const readme = join(ROOT, "README.md");
   const migrated = existsSync(readme) ? migratedReadme(readFileSync(readme, "utf8"), name) : null;
   if (migrated !== null) {
     writeFileSync(readme, migrated);
-    say("README.md was the template's manual. The manual now lives in REDOMA.md, and README.md is yours: it kept your title and your own text, and no update will touch it again. (To see the old one: git diff README.md)");
+    say("README.md was the template's manual. The manual now lives in redoma/README.md, and README.md is yours: it kept your title and your own text, and no update will touch it again. (To see the old one: git diff README.md)");
+  }
+  if (existsSync(join(template, DOCS_FOLDER))) {
+    const oldLayout = !existsSync(join(ROOT, DOCS_FOLDER));
+    rmSync(join(ROOT, DOCS_FOLDER), { recursive: true, force: true });
+    cpSync(join(template, DOCS_FOLDER), join(ROOT, DOCS_FOLDER), { recursive: true });
+    if (oldLayout) migrateLayout(name);
   }
   writePackage(mergePackage(readPackage(), readPackage(join(template, "package.json"))));
   rmSync(template, { recursive: true, force: true });

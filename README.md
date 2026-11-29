@@ -61,9 +61,9 @@ Open the address it prints. You should see a small notes page that saves to a da
 
 ## Manual
 
-Everything else is in **[REDOMA.md](REDOMA.md)**: the four folders, publishing to Cloudflare, secrets, updating the template, running on your own Linux server, restrict mode, known limitations and the full list of commands.
+Everything else is in **[redoma/README.md](redoma/README.md)**: the four folders, publishing to Cloudflare, secrets, updating the template, running on your own Linux server, restrict mode, known limitations and the full list of commands.
 
-This `README.md` becomes yours: `npm run rename` swaps it for a short starting page for your project, and `npm run update` never touches it. The template keeps its manual in `REDOMA.md`.
+This `README.md` becomes yours: `npm run rename` swaps it for a short starting page for your project, and `npm run update` never touches it, nor your `AGENTS.md` and `CLAUDE.md`. The template keeps its manual in `redoma/` and its rules for agents in `.agents/redoma.md` and `.claude/rules/redoma.md`.
 
 ## License
 

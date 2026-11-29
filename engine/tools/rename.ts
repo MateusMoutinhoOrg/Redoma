@@ -1,11 +1,11 @@
 // Giving the project its name. The name is stored in package.json and repeated
-// in the Worker config, package-lock.json and the heading of AGENTS.md.
-// `npm run rename` changes it; `npm run update` re-applies it to the fresh
-// copies of those files.
+// in the Worker config and package-lock.json. `npm run rename` changes it;
+// `npm run update` re-applies it to the fresh copies of those files.
 //
-// README.md belongs to the project. The only time it is written here is the
-// first rename, while it is still the template's own presentation page: it is
-// swapped for a starting page, and never touched again.
+// README.md and AGENTS.md belong to the project. The only time they are written
+// here is the first rename, while they are still the template's own: README.md
+// is swapped for a starting page and AGENTS.md gets the project's name as its
+// title. Neither is touched again.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { analyze } from "./analyze.ts";
@@ -15,6 +15,8 @@ import { TEMPLATE_NAME, readPackage, writePackage } from "./project.ts";
 
 /** Present in README.md only while it is still the template's own presentation page. */
 const TEMPLATE_README = "<!-- redoma:template-readme";
+/** The title of AGENTS.md only while no project has named it yet. */
+const TEMPLATE_AGENTS_TITLE = "# Redoma";
 const TEMPLATE_HOME = "https://github.com/MateusMoutinhoOrg/Redoma";
 
 /** Write `name` everywhere the project is named. Safe to run again with the same name. */
@@ -44,15 +46,20 @@ export async function applyName(name: string): Promise<void> {
   }
 
   const agents = join(ROOT, "AGENTS.md");
-  if (existsSync(agents)) {
+  if (name !== TEMPLATE_NAME && existsSync(agents)) {
     const text = readFileSync(agents, "utf8");
-    const title = name === TEMPLATE_NAME ? "# Redoma" : `# ${name}`;
-    if (text.startsWith("# ")) writeFileSync(agents, title + text.slice(text.indexOf("\n")));
+    if (text.startsWith(`${TEMPLATE_AGENTS_TITLE}\n`)) writeFileSync(agents, `# ${name}${text.slice(TEMPLATE_AGENTS_TITLE.length)}`);
   }
 }
 
 /** The README a project starts with: a title and a pointer to the manual. From here on the file is the project's. */
 export function starterReadme(name: string, about = ""): string {
   const own = about.trim() === "" ? "" : `${about.trim()}\n\n`;
-  return `# ${name}\n\n${own}Built with [Redoma](${TEMPLATE_HOME}), a TypeScript template for Cloudflare Workers and Linux that keeps the app in a sandbox. The manual for the commands is in [REDOMA.md](REDOMA.md).\n`;
+  return `# ${name}\n\n${own}Built with [Redoma](${TEMPLATE_HOME}), a TypeScript template for Cloudflare Workers and Linux that keeps the app in a sandbox. The manual for the commands is in [redoma/README.md](redoma/README.md).\n`;
+}
+
+/** The AGENTS.md a project starts with: a title and a pointer to the template's rules. From here on the file is the project's. */
+export function starterAgents(name: string): string {
+  const title = name === TEMPLATE_NAME ? TEMPLATE_AGENTS_TITLE : `# ${name}`;
+  return `${title}\n\nThis project is built with Redoma. Its rules for agents are in \`.agents/redoma.md\`: read and follow them before doing anything.\n\nThis file is yours: add your project's own instructions below. \`npm run update\` never touches it.\n`;
 }

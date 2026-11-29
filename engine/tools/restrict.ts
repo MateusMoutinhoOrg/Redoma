@@ -13,8 +13,11 @@ import { readPackage, writePackage } from "./project.ts";
 export const CLAUDE_SETTINGS = join(ROOT, ".claude", "settings.json");
 export const RECORD = join(ROOT, "engine", "restrict.lock.json");
 
-const PROTECTED_FOLDERS = ["engine", "deps", "scripts"];
-const PROTECTED_FILES = ["package.json", "package-lock.json", "tsconfig.json", "wrangler.jsonc", "AGENTS.md", "CLAUDE.md", ".gitignore"];
+const PROTECTED_FOLDERS = ["engine", "deps", "scripts", "redoma"];
+/** .claude/rules/redoma.md needs no deny rule of its own: `Edit(/.claude/**)` covers it. It is here to be fingerprinted. */
+const PROTECTED_FILES = ["package.json", "package-lock.json", "tsconfig.json", "wrangler.jsonc", ".agents/redoma.md", ".claude/rules/redoma.md", ".gitignore"];
+/** Rules from when AGENTS.md and CLAUDE.md were the template's. They are the project's now, so these are taken out wherever they are found. */
+const LEGACY_DENY_RULES = ["Edit(/AGENTS.md)", "Edit(/CLAUDE.md)"];
 
 /** What Claude Code may not do while the lock is on. Paths starting with "/" are relative to the project root. */
 export const DENY_RULES = [
@@ -45,10 +48,10 @@ function readSettings(): Settings {
   }
 }
 
-/** Add our deny rules, keeping whatever else the file contains. */
+/** Add our deny rules and drop the retired ones, keeping whatever else the file contains. */
 export function writeAgentRules(): void {
   const settings = readSettings();
-  const deny = new Set([...(settings.permissions?.deny ?? []), ...DENY_RULES]);
+  const deny = new Set([...(settings.permissions?.deny ?? []).filter((rule) => !LEGACY_DENY_RULES.includes(rule)), ...DENY_RULES]);
   settings.permissions = { ...settings.permissions, deny: [...deny] };
   mkdirSync(dirname(CLAUDE_SETTINGS), { recursive: true });
   writeFileSync(CLAUDE_SETTINGS, `${JSON.stringify(settings, null, 2)}\n`);
@@ -58,7 +61,7 @@ export function writeAgentRules(): void {
 export function removeAgentRules(): void {
   if (!existsSync(CLAUDE_SETTINGS)) return;
   const settings = readSettings();
-  const deny = (settings.permissions?.deny ?? []).filter((rule) => !DENY_RULES.includes(rule));
+  const deny = (settings.permissions?.deny ?? []).filter((rule) => !DENY_RULES.includes(rule) && !LEGACY_DENY_RULES.includes(rule));
   if (settings.permissions) {
     if (deny.length > 0) settings.permissions.deny = deny;
     else delete settings.permissions.deny;
